@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#6c5ce7">
+<title>タップロガー - タップで記録するAI日記</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- [OPUS 2026-07-04] ヘッダーをやわらかいグラデ＋ピル表示にリデザイン -->
+<header class="topbar">
+  <div class="topbar-row">
+    <div class="badge streak" id="streakBox">🔥 <span id="streakNum">0</span><span class="badge-unit">日</span></div>
+    <div class="app-title">タップロガー</div>
+    <div class="badge level" id="levelBox"><span class="badge-unit">Lv.</span><span id="levelNum">1</span></div>
+  </div>
+  <div class="xpbar"><div class="xpfill" id="xpFill"></div></div>
+</header>
+
+<main id="main">
+
+  <!-- 記録タブ -->
+  <section id="tab-record" class="tab active">
+    <h2 class="date-heading" id="todayHeading"></h2>
+    <button class="today-link hidden" id="backToToday">← 今日の記録に戻る</button>
+
+    <!-- [OPUS 2026-07-04] ステップ式の進捗メーター（日記作成の進み具合を表示） -->
+    <div class="wizard-progress" id="wizardProgress">
+      <div class="wp-bar"><div class="wp-fill" id="wpFill"></div></div>
+      <div class="wp-label" id="wpLabel">1 / 11</div>
+    </div>
+
+    <!-- [OPUS 2026-07-04] 各項目を1画面ずつ表示するステップ（.wstep）に変更 -->
+    <div class="card wstep" id="step-mood">
+      <h3>今日の気分は？</h3>
+      <div class="choices mood-row" id="moodRow">
+        <button class="chip mood" data-mood="1">😞</button>
+        <button class="chip mood" data-mood="2">😕</button>
+        <button class="chip mood" data-mood="3">😐</button>
+        <button class="chip mood" data-mood="4">🙂</button>
+        <button class="chip mood" data-mood="5">😄</button>
+      </div>
+    </div>
+
+    <div class="card wstep hidden" id="step-emotion">
+      <h3>感情タグ <span class="hint">（いくつでも）</span></h3>
+      <div class="choices" id="emotionRow"></div>
+    </div>
+
+    <div class="card wstep hidden" id="step-weather">
+      <h3>天気 <span class="hint" id="weatherHint">（自動取得中…）</span></h3>
+      <div class="choices" id="weatherRow">
+        <button class="chip weather" data-weather="晴れ">☀️ 晴れ</button>
+        <button class="chip weather" data-weather="くもり">⛅ くもり</button>
+        <button class="chip weather" data-weather="雨">🌧️ 雨</button>
+        <button class="chip weather" data-weather="雪">❄️ 雪</button>
+      </div>
+    </div>
+
+    <div class="card wstep hidden" id="step-sleep">
+      <h3>😴 睡眠時間</h3>
+      <div class="choices" id="sleepRow"></div>
+    </div>
+
+    <div class="card wstep hidden" id="step-study">
+      <h3>📖 勉強時間</h3>
+      <div class="choices" id="studyRow"></div>
+    </div>
+
+    <div class="card wstep hidden" id="step-activity">
+      <h3>今日やったこと <span class="hint">（いくつでも）</span></h3>
+      <div class="choices" id="activityRow"></div>
+    </div>
+
+    <div class="card wstep hidden" id="step-food">
+      <h3>🍽️ 食べたもの <span class="hint">（いくつでも）</span></h3>
+      <div class="choices" id="foodRow"></div>
+    </div>
+
+    <div class="card wstep hidden" id="step-people">
+      <h3>👥 今日会った人 <span class="hint">（設定で追加できます）</span></h3>
+      <div class="choices" id="peopleRow"></div>
+    </div>
+
+    <div class="card wstep hidden" id="step-habit">
+      <h3>🔁 継続してること <span class="hint">（できたものをタップ）</span></h3>
+      <div class="choices" id="habitRow"></div>
+    </div>
+
+    <div class="card wstep hidden" id="step-purchase">
+      <h3>今日買ったもの <span class="hint">（カテゴリ→金額の順にタップ）</span></h3>
+      <div class="choices" id="purchaseCatRow"></div>
+      <div class="choices amount-row hidden" id="purchaseAmtRow"></div>
+      <ul class="purchase-list" id="purchaseList"></ul>
+    </div>
+
+    <!-- [OPUS 2026-07-04] 最終ステップ：記録・メモ・AI日記をまとめて表示 -->
+    <div class="wstep hidden" id="step-finish">
+      <div class="card finish-lead">
+        <h3>🎉 これで最後です</h3>
+        <p class="hint">下のボタンで記録すると、メモとAI日記が使えます。</p>
+      </div>
+      <button class="big-btn save" id="saveBtn">📝 この日を記録する</button>
+
+      <div class="card hidden" id="memoCard">
+        <h3>✍️ 細かいメモ <span class="hint" id="timeHint"></span></h3>
+        <textarea id="memoInput" rows="4" placeholder="書ききれなかったことを自由にメモ（任意）"></textarea>
+        <button class="sub-btn" id="memoSaveBtn">メモを保存</button>
+      </div>
+
+      <div class="card ai-card hidden" id="aiCard">
+        <h3>🤖 AIの日記</h3>
+        <div id="aiText" class="ai-text"></div>
+      </div>
+      <button class="big-btn ai hidden" id="aiBtn">✨ AIに日記を書いてもらう</button>
+    </div>
+
+    <!-- [OPUS 2026-07-04] ステップ移動用のナビ（戻る・スキップ・次へ） -->
+    <div class="wizard-nav" id="wizardNav">
+      <button id="wizPrev" class="hidden">← 戻る</button>
+      <button id="wizSkip">スキップ</button>
+      <button id="wizNext">次へ →</button>
+    </div>
+  </section>
+
+  <!-- カレンダータブ -->
+  <section id="tab-calendar" class="tab">
+    <div class="cal-nav">
+      <button class="sub-btn" id="calPrev">◀</button>
+      <h2 id="calTitle"></h2>
+      <button class="sub-btn" id="calNext">▶</button>
+    </div>
+    <div class="cal-weekdays">
+      <span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span>
+    </div>
+    <div class="calendar-grid" id="calGrid"></div>
+    <div id="dayDetail"></div>
+  </section>
+
+  <!-- [OPUS 2026-07-04] 統計タブ（気分推移・相関・習慣の達成） -->
+  <section id="tab-stats" class="tab">
+    <h2>📊 統計</h2>
+    <div class="card">
+      <h3>気分の推移 <span class="hint">（直近30日）</span></h3>
+      <div id="moodChart"></div>
+    </div>
+    <div class="card">
+      <h3>気分と要因の相関 <span class="hint">（何が気分に効く？）</span></h3>
+      <div id="corrList"></div>
+    </div>
+    <div class="card">
+      <h3>😴 睡眠と気分</h3>
+      <div id="sleepCorr"></div>
+    </div>
+    <div class="card">
+      <h3>🔁 習慣の達成</h3>
+      <div id="habitStats"></div>
+    </div>
+    <!-- [OPUS 2026-07-05] 支出の円グラフ（月ごと・カテゴリ別） -->
+    <div class="card">
+      <div class="money-head">
+        <h3>💰 支出（月ごと）</h3>
+        <div class="money-nav">
+          <button class="sub-btn" id="moneyPrev">◀</button>
+          <span id="moneyTitle"></span>
+          <button class="sub-btn" id="moneyNext">▶</button>
+        </div>
+      </div>
+      <p class="hint">金額はレンジの目安から概算しています。</p>
+      <div id="moneyChart"></div>
+    </div>
+    <!-- [OPUS 2026-07-04] 週次・月次のAIふり返り -->
+    <div class="card">
+      <h3>🤖 AIのふり返り <span class="hint">（記録をAIが要約）</span></h3>
+      <div class="review-btns">
+        <button class="sub-btn" id="reviewWeekBtn">今週をふり返る</button>
+        <button class="sub-btn" id="reviewMonthBtn">今月をふり返る</button>
+      </div>
+      <div id="reviewText" class="ai-text review-text hidden"></div>
+    </div>
+  </section>
+
+  <!-- TODOタブ -->
+  <section id="tab-todo" class="tab">
+    <h2>✅ TODOリスト</h2>
+    <!-- [OPUS 2026-07-04] 新規TODO用のタグ選択 -->
+    <p class="hint todo-tag-lead">タグを選んで追加：</p>
+    <div class="choices todo-tagpick" id="todoTagRow"></div>
+    <div class="todo-add">
+      <input type="text" id="todoInput" placeholder="やることを入力…">
+      <button class="sub-btn" id="todoAddBtn">追加</button>
+    </div>
+    <!-- [OPUS 2026-07-04] タグ別フィルタ -->
+    <div class="choices todo-filter" id="todoFilterRow"></div>
+    <ul class="todo-list" id="todoList"></ul>
+  </section>
+
+  <!-- 設定タブ -->
+  <section id="tab-settings" class="tab">
+    <h2>設定</h2>
+    <div class="card">
+      <h3>Claude APIキー</h3>
+      <p class="hint">console.anthropic.com で取得したキーをこの端末だけに保存します。</p>
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-...">
+    </div>
+    <div class="card">
+      <h3>使用モデル</h3>
+      <select id="modelSelect">
+        <option value="claude-opus-4-8">Claude Opus 4.8（高品質・既定）</option>
+        <option value="claude-sonnet-5">Claude Sonnet 5（バランス）</option>
+        <option value="claude-haiku-4-5">Claude Haiku 4.5（最安・高速）</option>
+      </select>
+    </div>
+    <!-- [OPUS 2026-07-05] 記録の入力方式（ステップ / 一覧） -->
+    <div class="card">
+      <h3>📝 記録の入力方式</h3>
+      <p class="hint">1項目ずつ進むか、全部まとめて入力・確認するかを選べます。</p>
+      <div class="choices" id="inputModeRow">
+        <button class="chip modeopt" data-mode="step">1項目ずつ（ステップ）</button>
+        <button class="chip modeopt" data-mode="all">まとめて一覧</button>
+      </div>
+    </div>
+    <!-- [OPUS 2026-07-05] 記録する項目のON/OFF -->
+    <div class="card">
+      <h3>✅ 記録する項目</h3>
+      <p class="hint">使わない項目はオフにできます（気分は必須のため常にオン）。</p>
+      <div class="choices" id="itemsRow"></div>
+    </div>
+    <div class="card">
+      <h3>👥 交友リスト</h3>
+      <p class="hint">「会った人」に出すボタン。カンマ区切りで入力（例: 母,田中,先輩）</p>
+      <input type="text" id="peopleInput" placeholder="家族,友達,同僚">
+    </div>
+    <!-- [OPUS 2026-07-05] やったこと・食べたものも編集可能に -->
+    <div class="card">
+      <h3>🏃 やったことリスト</h3>
+      <p class="hint">「今日やったこと」に出すボタン。カンマ区切りで入力・追加・削除できます。</p>
+      <input type="text" id="activitiesInput" placeholder="仕事,勉強,運動,散歩">
+    </div>
+    <div class="card">
+      <h3>🍽️ 食べたものリスト</h3>
+      <p class="hint">「食べたもの」に出すボタン。カンマ区切りで入力（例: 丼,麺類,定食）</p>
+      <input type="text" id="foodsInput" placeholder="丼,パン,麺類,定食">
+    </div>
+    <div class="card">
+      <h3>🔁 継続してることリスト</h3>
+      <p class="hint">毎日チェックしたい習慣。カンマ区切りで入力（例: 筋トレ,英単語,日記）</p>
+      <input type="text" id="habitsInput" placeholder="運動,読書">
+    </div>
+    <!-- [OPUS 2026-07-04] 習慣の目標（週あたりの回数） -->
+    <div class="card">
+      <h3>🎯 習慣の目標 <span class="hint">（週あたり・任意）</span></h3>
+      <p class="hint">習慣ごとに「週に何回」を設定すると、統計で達成度が見られます。「なし」なら毎日達成を目安にします。</p>
+      <div id="habitGoalsRow"></div>
+    </div>
+    <div class="card">
+      <h3>📅 曜日テンプレート</h3>
+      <p class="hint">曜日を選んで「やったこと」を登録すると、その曜日は最初から選択された状態になります。</p>
+      <div class="choices weekday-row" id="tplDayRow">
+        <button class="chip tplday sun" data-day="0">日</button>
+        <button class="chip tplday" data-day="1">月</button>
+        <button class="chip tplday" data-day="2">火</button>
+        <button class="chip tplday" data-day="3">水</button>
+        <button class="chip tplday" data-day="4">木</button>
+        <button class="chip tplday" data-day="5">金</button>
+        <button class="chip tplday sat" data-day="6">土</button>
+      </div>
+      <div class="choices hidden" id="tplActRow"></div>
+    </div>
+    <button class="big-btn save" id="saveSettingsBtn">設定を保存</button>
+    <!-- [OPUS 2026-07-04] 自動バックアップ／復元 -->
+    <div class="card">
+      <h3>💾 バックアップ</h3>
+      <p class="hint" id="backupStatus">最終バックアップ: —</p>
+      <div class="backup-btns">
+        <button class="sub-btn" id="exportBtn">📤 バックアップを保存</button>
+        <button class="sub-btn" id="importBtn">📥 復元（読み込み）</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json" class="hidden">
+      <p class="hint backup-note">「バックアップを保存」を押すと全データ（記録・TODO・設定）をJSONファイルに書き出します。スマホでは<strong>共有メニューが開く</strong>ので、Googleドライブ・ファイル・自分宛メールなど<strong>保存先を選んで保存</strong>してください。復元するときは「復元（読み込み）」からそのファイルを選びます。<br>※アプリ内にも毎回自動スナップショットを取っていますが、端末のデータ削除には対応できないため、定期的にこのファイル保存をおすすめします。</p>
+    </div>
+  </section>
+
+</main>
+
+<nav class="tabbar">
+  <button class="tabbtn active" data-tab="record">✏️<span>記録</span></button>
+  <button class="tabbtn" data-tab="calendar">📅<span>カレンダー</span></button>
+  <!-- [OPUS 2026-07-04] 統計タブ -->
+  <button class="tabbtn" data-tab="stats">📊<span>統計</span></button>
+  <button class="tabbtn" data-tab="todo">✅<span>TODO</span></button>
+  <button class="tabbtn" data-tab="settings">⚙️<span>設定</span></button>
+</nav>
+
+<!-- [OPUS 2026-07-04] 初回オンボーディング -->
+<div class="onboarding hidden" id="onboarding">
+  <div class="ob-card">
+    <div class="ob-slide" data-slide="0">
+      <div class="ob-emoji">📝</div>
+      <h3>タップで、書かない日記</h3>
+      <p>気分・睡眠・お金・行動…ぜんぶ<strong>タップするだけ</strong>。文章を書かなくても、1日の記録が残せます。</p>
+    </div>
+    <div class="ob-slide hidden" data-slide="1">
+      <div class="ob-emoji">🔥</div>
+      <h3>続けたくなる仕組み</h3>
+      <p>連続記録とレベル、カレンダーでふり返り。<strong>統計</strong>で「何をした日は気分がいいか」も見えてきます。</p>
+    </div>
+    <div class="ob-slide hidden" data-slide="2">
+      <div class="ob-emoji">🤖</div>
+      <h3>AIが日記にしてくれる（任意）</h3>
+      <p>設定でAPIキーを入れると、記録からAIが日記を書いてくれます。<strong>入れなくても記録・統計・TODOは全部使えます。</strong></p>
+    </div>
+    <div class="ob-dots" id="obDots"></div>
+    <button class="big-btn save" id="obNext">次へ</button>
+    <button class="ob-skip" id="obSkip">スキップ</button>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
